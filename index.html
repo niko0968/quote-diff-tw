@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>差在哪｜報價改版比對</title><meta name="description" content="免費 Excel 報價單比對工具。找出改價、數量異動與漏項，生成供應商確認訊息，免登入、不上傳報價。">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:990px;padding:4vw 20px;background:#f5f5ef;color:#163832;font:16px/1.6 system-ui}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #bccac3;padding-bottom:16px}small,p{color:#536964}h1{font-size:clamp(26px,4vw,42px);margin-bottom:0}p{margin-top:6px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}textarea{width:100%;height:142px;border:1px solid #bccac3;border-radius:10px;padding:14px;font:15px/1.7 monospace;margin-top:6px;tab-size:10}button{background:#154e42;color:white;padding:10px 18px;border:0;border-radius:8px;font:inherit;cursor:pointer}button.secondary{background:#e1e9df;color:#163832}section{margin-top:24px;background:white;padding:20px;border-radius:14px;overflow:auto}strong{font-size:24px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;padding:12px 6px;border-bottom:1px solid #eee}td:first-child,th:first-child{text-align:left}em{font-style:normal;color:#ad4213}footer{margin-top:18px} @media print{header,form,button,footer,h1,p{display:none}section{padding:0}}
+</style>
+<header><b>◩　差在哪　/　報價改版比對</b><small>免登入　·　資料只在本機處理</small></header>
+<h1>供應商改了哪幾筆？</h1><p>從 Excel 貼上含標題的明細表，可任意排列品名、數量、單價，另可含規格、單位。其他欄不比對，請排除合計列。無標題時依序貼品名、數量、單價三欄。</p>
+<form><div class="grid"><label>01　原報價<textarea id="a"></textarea></label><label>02　新報價<textarea id="b"></textarea></label></div>
+<div class="row"><button>比對兩版</button><div><button type="button" class="secondary" id="resetDemo">載入範例</button> <button type="button" class="secondary" id="wipe">清空</button></div></div></form>
+<section aria-live="polite" id="result"></section>
+<footer><small>依完整品名配對，改名會列為刪除及新增。限同幣別、同稅基，金額逐項四捨五入至小數兩位。未列的稅費與折扣不計入。</small><p><a href="https://github.com/niko0968/quote-diff-tw/issues/new" target="_blank" rel="noopener noreferrer">回報問題或許願功能</a>（公開留言，請勿貼真實報價或個資）　<button class="secondary" type="button" onclick="navigator.clipboard.writeText('https://niko0968.github.io/quote-diff-tw/').then(()=>this.textContent='已複製網址',()=>this.textContent='請複製網址列')">分享工具網址</button></p></footer>
+<script>
+const $=s=>document.querySelector(s), money=n=>(n/100).toLocaleString('zh-TW',{maximumFractionDigits:2}), sign=n=>(n>0?'+':'')+money(n)
+function read(s,label){
+let m=new Map,total=0,cols
+s.split(/\r?\n/).forEach((line,i)=>{
+if(!line.trim())return
+let fields=line.split('\t').map(x=>x.trim()),[name,q,p]=fields,err=t=>{throw Error(label+'第 '+(i+1)+' 行'+t)}
+if(!m.size&&!cols){
+const aliases=[['品名','項目','商品名稱','品項','產品名稱'],['數量','件數'],['單價','價格單價'],['規格','型號'],['單位']]
+const ids=aliases.map(group=>fields.flatMap((h,j)=>group.includes(h)?[j]:[]))
+if(ids.slice(0,3).filter(v=>v.length).length>=2){
+if(ids.some(v=>v.length>1)||ids.slice(0,3).some(v=>!v.length))err('請確認品名、數量、單價各一欄，規格與單位最多各一欄')
+cols=ids.map(v=>v[0]);return
+}}
+if(cols){
+name=fields[cols[0]];q=fields[cols[1]];p=fields[cols[2]]
+if(!name||!q||!p)err('請確認品名、數量、單價都有填寫')
+if(cols[3]!=null)name+='〔規格 '+(fields[cols[3]]||'未填')+'〕'
+if(cols[4]!=null)name+='〔單位 '+(fields[cols[4]]||'未填')+'〕'
+}else if(fields.length!==3||!name)err('請貼入三欄')
+p=p.replace(/^(?:NT)?[$＄]\s*/i,'')
+if(m.has(name))err('品名重複，請加規格或編號')
+function num(v){if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(v))err('需填非負數，最多兩位小數')
+return BigInt(v.replaceAll(',','').replace('.','').padEnd(v.replaceAll(',','').split('.')[0].length+2,'0'))}
+let value=Number((num(q)*num(p)+50n)/100n)
+total+=value;if(!Number.isSafeInteger(total))err('金額太大')
+m.set(name,{q:Number(num(q))/100,p:Number(num(p))/100,value})
+})
+if(!m.size)throw Error('請填寫'+label)
+return {m,total}}
+let out=$('#result')
+function run(){
+out.replaceChildren()
+try{
+let x=read($('#a').value,'原報價'),y=read($('#b').value,'新報價')
+let rows=[]
+for(let k of new Set([...x.m.keys(),...y.m.keys()])){
+let l=x.m.get(k),r=y.m.get(k),d=(r?.value??0)-(l?.value??0)
+let change=!l?'新增':!r?'刪除':[l.q!==r.q?'數量':'',l.p!==r.p?'單價':''].filter(Boolean).join('＋')
+if(change)rows.push([k,change,l?l.q+' × '+l.p:'—',r?r.q+' × '+r.p:'—',d])}
+rows.sort((a,b)=>Math.abs(b[4])-Math.abs(a[4]))
+out.innerHTML='<div class="row"><strong></strong><button onclick="print()">列印 / 存 PDF</button></div><p></p><table><tr><th>品名</th><th>異動</th><th>原數量 × 單價</th><th>新數量 × 單價</th><th>差額</th></tr></table>'
+out.querySelector('strong').textContent=rows.length+' 筆異動　總差額 '+sign(y.total-x.total)
+out.querySelector('p').textContent='原合計 '+money(x.total)+'　→　新合計 '+money(y.total)
+for(let row of rows){let tr=out.querySelector('table').insertRow();row.forEach((v,i)=>{let c=tr.insertCell();c.textContent=i===4?sign(v):v;if(i===4&&v>0)c.style.color='#ad4213'})}
+if(rows.length){
+const note=document.createElement('textarea')
+note.readOnly=true
+note.value=['您好，兩版報價合計由 '+money(x.total)+' 調整為 '+money(y.total)+'，想確認以下變動是否正確：',...rows.map(([k,t,l,r,d])=>k+'（'+t+'） '+l+' → '+r+'，差額 '+sign(d)),'請協助確認增刪項目及規格是否符合原需求，謝謝。'].join('\n')
+const box=document.createElement('details')
+box.innerHTML='<summary>展開給供應商的確認訊息，點文字即可全選</summary>'
+note.onclick=()=>note.select();box.append(note);out.append(box)
+}
+}catch(e){out.textContent=e.message}}
+function demo(){$('#a').value='品名\t數量\t單價\n帆布 3×5m\t4\t1,500\n施工費\t1\t3000\n運費\t1\t800';$('#b').value='品名\t數量\t單價\n施工費\t1\t3500\n帆布 3×5m\t3\t1,800\n拆除費\t1\t900';run()}
+$('form').onsubmit=e=>{e.preventDefault();run()};$('form').oninput=()=>out.textContent='資料已變更，請重新比對';$('#resetDemo').onclick=demo;$('#wipe').onclick=()=>{$('#a').value=$('#b').value=out.textContent='';$('#a').focus()};demo()
+</script></html>
