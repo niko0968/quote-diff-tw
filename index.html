@@ -3,11 +3,11 @@
 *{box-sizing:border-box}body{margin:auto;max-width:990px;padding:4vw 20px;background:#f5f5ef;color:#163832;font:16px/1.6 system-ui}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #bccac3;padding-bottom:16px}small,p{color:#536964}h1{font-size:clamp(26px,4vw,42px);margin-bottom:0}p{margin-top:6px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}textarea{width:100%;height:142px;border:1px solid #bccac3;border-radius:10px;padding:14px;font:15px/1.7 monospace;margin-top:6px;tab-size:10}button{background:#154e42;color:white;padding:10px 18px;border:0;border-radius:8px;font:inherit;cursor:pointer}button.secondary{background:#e1e9df;color:#163832}section{margin-top:24px;background:white;padding:20px;border-radius:14px;overflow:auto}strong{font-size:24px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;padding:12px 6px;border-bottom:1px solid #eee}td:first-child,th:first-child{text-align:left}em{font-style:normal;color:#ad4213}footer{margin-top:18px} @media print{header,form,button,footer,h1,p{display:none}section{padding:0}}
 </style>
 <header><b>◩　差在哪　/　報價改版比對</b><small>免登入　·　資料只在本機處理</small></header>
-<h1>供應商改了哪幾筆？</h1><p>從 Excel 貼上含標題的明細表，可任意排列品名、數量、單價，另可含規格、單位。其他欄不比對，請排除合計列。無標題時依序貼品名、數量、單價三欄。</p>
+<h1>供應商改了哪幾筆？</h1><p>從 Excel 貼上含標題的明細表，可任意排列品名（或料號、品號）、數量、單價，另可含規格、單位。其他欄不比對，請排除合計列。無標題時依序貼品名、數量、單價三欄。</p>
 <form><div class="grid"><label>01　原報價<textarea id="a"></textarea></label><label>02　新報價<textarea id="b"></textarea></label></div>
 <div class="row"><button>比對兩版</button><div><button type="button" class="secondary" id="resetDemo">載入範例</button> <button type="button" class="secondary" id="wipe">清空</button></div></div></form>
 <section aria-live="polite" id="result"></section>
-<footer><small>依完整品名配對，改名會列為刪除及新增。限同幣別、同稅基，金額逐項四捨五入至小數兩位。未列的稅費與折扣不計入。</small><p><a href="https://github.com/niko0968/quote-diff-tw/issues/new" target="_blank" rel="noopener noreferrer">回報問題或許願功能</a>（公開留言，請勿貼真實報價或個資）　<button class="secondary" type="button" onclick="navigator.clipboard.writeText('https://niko0968.github.io/quote-diff-tw/').then(()=>this.textContent='已複製網址',()=>this.textContent='請複製網址列')">分享工具網址</button></p></footer>
+<footer><small>依品名、料號、規格與單位共同配對，兩版請保留相同欄位，改名會列為刪除及新增。限同幣別、同稅基，金額逐項四捨五入至小數兩位。未列的稅費與折扣不計入。</small><p><a href="https://github.com/niko0968/quote-diff-tw/issues/new" target="_blank" rel="noopener noreferrer">回報問題或許願功能</a>（公開留言，請勿貼真實報價或個資）　<button class="secondary" type="button" onclick="navigator.clipboard.writeText('https://niko0968.github.io/quote-diff-tw/').then(()=>this.textContent='已複製網址',()=>this.textContent='請複製網址列')">分享工具網址</button></p></footer>
 <script>
 const $=s=>document.querySelector(s), money=n=>(n/100).toLocaleString('zh-TW',{maximumFractionDigits:2}), sign=n=>(n>0?'+':'')+money(n)
 function read(s,label){
@@ -16,15 +16,21 @@ s.split(/\r?\n/).forEach((line,i)=>{
 if(!line.trim())return
 let fields=line.split('\t').map(x=>x.trim()),[name,q,p]=fields,err=t=>{throw Error(label+'第 '+(i+1)+' 行'+t)}
 if(!m.size&&!cols){
-const aliases=[['品名','項目','商品名稱','品項','產品名稱'],['數量','件數'],['單價','價格單價'],['規格','型號'],['單位']]
+const aliases=[['品名','項目','商品名稱','品項','產品名稱'],['數量','件數'],['單價','價格單價'],['規格','型號'],['單位'],['料號','品號']]
 const ids=aliases.map(group=>fields.flatMap((h,j)=>group.includes(h)?[j]:[]))
+if(!ids[0].length)ids[0]=ids[5]
 if(ids.slice(0,3).filter(v=>v.length).length>=2){
-if(ids.some(v=>v.length>1)||ids.slice(0,3).some(v=>!v.length))err('請確認品名、數量、單價各一欄，規格與單位最多各一欄')
+if(ids.some(v=>v.length>1)||ids.slice(0,3).some(v=>!v.length))err('請確認品名或料號、數量、單價各一欄，規格、單位及料號不可重複')
 cols=ids.map(v=>v[0]);return
 }}
 if(cols){
 name=fields[cols[0]];q=fields[cols[1]];p=fields[cols[2]]
 if(!name||!q||!p)err('請確認品名、數量、單價都有填寫')
+if(cols[5]!=null){
+const code=fields[cols[5]]
+if(!code)err('料號不可空白')
+name=(cols[0]===cols[5]?'':name)+'〔料號 '+code+'〕'
+}
 if(cols[3]!=null)name+='〔規格 '+(fields[cols[3]]||'未填')+'〕'
 if(cols[4]!=null)name+='〔單位 '+(fields[cols[4]]||'未填')+'〕'
 }else if(fields.length!==3||!name)err('請貼入三欄')
