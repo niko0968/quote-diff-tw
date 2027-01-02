@@ -1,18 +1,43 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>差在哪｜Excel 報價單與新舊價目表比對</title><meta name="description" content="免費 Excel 報價單比對工具。找出改價、數量異動與漏項，生成供應商確認訊息，免登入、不上傳報價。">
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:990px;padding:4vw 20px;background:#f5f5ef;color:#163832;font:16px/1.6 system-ui}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #bccac3;padding-bottom:16px}small,p{color:#536964}h1{font-size:clamp(26px,4vw,42px);margin-bottom:0}p{margin-top:6px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}textarea{width:100%;height:142px;border:1px solid #bccac3;border-radius:10px;padding:14px;font:15px/1.7 monospace;margin-top:6px;tab-size:10}button{background:#154e42;color:white;padding:10px 18px;border:0;border-radius:8px;font:inherit;cursor:pointer}button.secondary{background:#e1e9df;color:#163832}section{margin-top:24px;background:white;padding:20px;border-radius:14px;overflow:auto}strong{font-size:24px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;padding:12px 6px;border-bottom:1px solid #eee}td:first-child,th:first-child{text-align:left}em{font-style:normal;color:#ad4213}footer{margin-top:18px} @media print{header,form,button,footer,h1,p{display:none}section{padding:0}}
+aside{padding:18px;background:#edf6f3;border-radius:14px;margin:18px 0}aside a{display:inline-block;margin:10px 16px 0 0;color:#07594a;font-weight:bold}#privacy{display:block;margin:14px 0;line-height:1.6}#privacy input{width:auto}@media print{aside,#privacy{display:none}}
 </style>
-<header><b>◩　差在哪　/　報價改版比對</b><small>免登入　·　資料只在本機處理</small></header>
+<header><b>◩　差在哪　/　報價改版比對</b><small>免登入　·　報價只在本機處理</small></header>
 <h1>供應商改了哪幾筆？</h1><p>從 Excel 貼上含標題的明細表，可任意排列品名（或料號、品號）、數量、單價，另可含規格、單位。其他欄不比對，請排除合計列。無標題時依序貼品名、數量、單價三欄。</p>
+<label id="privacy"><input type="checkbox" id="agree"> 同意使用 Google Analytics（含 Cookie）統計瀏覽、比對、複製及連結點擊，不傳送報價內容。可隨時取消，不影響使用。</label>
 <form><div class="grid"><label>01　原報價<textarea id="a"></textarea></label><label>02　新報價<textarea id="b"></textarea></label></div>
 <div class="row"><button>比對兩版</button><div><button type="button" class="secondary" id="resetDemo">載入範例</button> <button type="button" class="secondary" id="wipe">清空</button></div></div></form>
 <section aria-live="polite" id="result"></section>
+<aside id="offer"><b>每次收到新版報價，都要重新整理 Excel？</b><br>搞定樂可以依你的表格格式，把彙整、比對和標記異常的步驟做成自動化工具。<br><a id="site" href="https://donele.my1shop.net/?utm_source=quote_diff_tw&amp;utm_medium=referral&amp;utm_campaign=free_tools#fees" target="_blank" rel="noopener">看搞定樂的服務與費用</a><a id="line" href="https://lin.ee/RUgarC8" target="_blank" rel="noopener">用 LINE 聊聊需求</a></aside>
 <footer><details style="margin-bottom:16px"><summary style="cursor:pointer">Excel 價目表沒有數量，怎麼找出漲價和降價的料號？</summary>
 <p>先確認兩版幣別、稅基、包裝和單位一致。兩份表各加一欄「數量」，每列填 1，再貼入料號、數量、單價。保留料號開頭的 0。</p>
 <p>只看標為「單價」的列，正差額代表漲價，負差額代表降價。範例中 001 降 5 元、002 漲 5 元，003 未列在新版，004 是新增品項。合計按每項各一件計算，無法代表實際採購支出。</p>
 <button id="priceExample" class="secondary" type="button">用價目表範例取代上方兩欄</button></details><small>依品名、料號、規格與單位共同配對，兩版請保留相同欄位，改名會列為刪除及新增。限同幣別、同稅基，金額逐項四捨五入至小數兩位。未列的稅費與折扣不計入。</small><p><a href="https://github.com/niko0968/quote-diff-tw/issues/new" target="_blank" rel="noopener noreferrer">回報問題或許願功能</a>（公開留言，請勿貼真實報價或個資）　<button class="secondary" type="button" onclick="navigator.clipboard.writeText('https://niko0968.github.io/quote-diff-tw/').then(()=>this.textContent='已複製網址',()=>this.textContent='請複製網址列')">分享工具網址</button></p></footer>
 <script>
 const $=s=>document.querySelector(s), money=n=>(n/100).toLocaleString('zh-TW',{maximumFractionDigits:2}), sign=n=>(n>0?'+':'')+money(n)
+const ga='G-H7RXGFX5YB', agree=$('#agree')
+let started=false
+function gtag(){window.dataLayer.push(arguments)}
+function consent(){
+ window['ga-disable-'+ga]=!agree.checked
+ if(!agree.checked||started||location.hostname!=='niko0968.github.io')return
+ started=true
+ window.dataLayer=window.dataLayer||[]
+ gtag('js',new Date())
+ gtag('config',ga,{page_location:'https://niko0968.github.io/quote-diff-tw/',page_referrer:document.referrer.split(/[?#]/)[0],allow_google_signals:false,allow_ad_personalization_signals:false})
+ const tag=document.createElement('script')
+ tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id='+ga
+ document.head.append(tag)
+}
+agree.checked=false
+try{agree.checked=localStorage.getItem('quote-stats')==='yes'}catch{}
+agree.onchange=()=>{try{localStorage.setItem('quote-stats',agree.checked?'yes':'no')}catch{};consent()}
+consent()
+function track(action){if(started&&agree.checked)gtag('event','quote_'+action,{send_to:ga})}
+$('#site').onclick=()=>track('site_click')
+$('#line').onclick=()=>track('line_click')
+const samples=[new Set(),new Set()]
 function read(s,label){
 let m=new Map,total=0,cols
 s.split(/\r?\n/).forEach((line,i)=>{
@@ -48,7 +73,10 @@ m.set(name,{q:Number(num(q))/100,p:Number(num(p))/100,value})
 if(!m.size)throw Error('請填寫'+label)
 return {m,total}}
 let out=$('#result')
-function run(){
+function run(mode){
+const values=[$('#a').value,$('#b').value].map(v=>v.trim())
+if(mode)values.forEach((v,i)=>samples[i].add(v))
+const kind=mode|| (values.every((v,i)=>!samples[i].has(v))?'custom':'sample')
 out.replaceChildren()
 try{
 let x=read($('#a').value,'原報價'),y=read($('#b').value,'新報價')
@@ -68,10 +96,12 @@ note.readOnly=true
 note.value=['您好，兩版報價合計由 '+money(x.total)+' 調整為 '+money(y.total)+'，想確認以下變動是否正確：',...rows.map(([k,t,l,r,d])=>k+'（'+t+'） '+l+' → '+r+'，差額 '+sign(d)),'請協助確認增刪項目及規格是否符合原需求，謝謝。'].join('\n')
 const box=document.createElement('details')
 box.innerHTML='<summary>展開給供應商的確認訊息，點文字即可全選</summary>'
+note.oncopy=()=>track('copy_'+(kind==='initial'?'sample':kind))
 note.onclick=()=>note.select();box.append(note);out.append(box)
 }
+if(mode!=='initial')track('compare_'+kind)
 }catch(e){out.textContent=e.message}}
-$('#priceExample').onclick=()=>{$('#a').value="料號\t數量\t單價\n001\t1\t80\n002\t1\t50\n003\t1\t30";$('#b').value="料號\t數量\t單價\n002\t1\t55\n004\t1\t30\n001\t1\t75";run();out.scrollIntoView()}
-function demo(){$('#a').value='品名\t數量\t單價\n帆布 3×5m\t4\t1,500\n施工費\t1\t3000\n運費\t1\t800';$('#b').value='品名\t數量\t單價\n施工費\t1\t3500\n帆布 3×5m\t3\t1,800\n拆除費\t1\t900';run()}
-$('form').onsubmit=e=>{e.preventDefault();run()};$('form').oninput=()=>out.textContent='資料已變更，請重新比對';$('#resetDemo').onclick=demo;$('#wipe').onclick=()=>{$('#a').value=$('#b').value=out.textContent='';$('#a').focus()};demo()
+$('#priceExample').onclick=()=>{$('#a').value="料號\t數量\t單價\n001\t1\t80\n002\t1\t50\n003\t1\t30";$('#b').value="料號\t數量\t單價\n002\t1\t55\n004\t1\t30\n001\t1\t75";run('sample');out.scrollIntoView()}
+function demo(initial){$('#a').value='品名\t數量\t單價\n帆布 3×5m\t4\t1,500\n施工費\t1\t3000\n運費\t1\t800';$('#b').value='品名\t數量\t單價\n施工費\t1\t3500\n帆布 3×5m\t3\t1,800\n拆除費\t1\t900';run(initial===true?'initial':'sample')}
+$('form').onsubmit=e=>{e.preventDefault();run()};$('form').oninput=()=>out.textContent='資料已變更，請重新比對';$('#resetDemo').onclick=demo;$('#wipe').onclick=()=>{$('#a').value=$('#b').value=out.textContent='';$('#a').focus()};demo(true)
 </script></html>
